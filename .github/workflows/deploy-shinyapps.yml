@@ -25,6 +25,9 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          # Keep the installed packages for the next run even if the deploy
+          # step fails, so later runs take minutes instead of half an hour.
+          cache: always
           packages: |
             any::rsconnect
             any::cpp11
@@ -43,6 +46,24 @@ jobs:
           SHINYAPPS_SECRET: ${{ secrets.SHINYAPPS_SECRET }}
         run: |
           options(repos = c(CRAN = "https://cloud.r-project.org"))
+
+          # Packages installed by pak can reach rsconnect without a web
+          # address for their repository (only the name "CRAN"), which
+          # shinyapps.io cannot download from. Fill in the CRAN address.
+          ns <- asNamespace("rsconnect")
+          original <- get("standardizeRenvPackage", envir = ns)
+          fixed <- function(pkg, ...) {
+            out <- original(pkg, ...)
+            if (!is.null(out$Repository) && !is.na(out$Repository) &&
+                !grepl("^https?://", out$Repository)) {
+              message("Setting CRAN address for ", out$Package)
+              out$Source <- "CRAN"
+              out$Repository <- "https://cloud.r-project.org"
+            }
+            out
+          }
+          unlockBinding("standardizeRenvPackage", ns)
+          assign("standardizeRenvPackage", fixed, envir = ns)
           rsconnect::setAccountInfo(
             name   = Sys.getenv("SHINYAPPS_ACCOUNT"),
             token  = Sys.getenv("SHINYAPPS_TOKEN"),
