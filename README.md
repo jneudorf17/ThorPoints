@@ -46,7 +46,7 @@ data/missions.rds          prepared data: THOR records matched to regions
    shiny::runApp(".")
    ```
 
-The prepared data is already in `data/`, so step 3 works without an internet connection, apart from the background map tiles. To refresh the Eurostat figures, run `Rscript data-raw/prepare_data.R`.
+The prepared data is already in `data/`, so step 3 works without an internet connection, apart from the background map tiles. Those come from OpenStreetMap and don't need an API key. To refresh the Eurostat figures, run `Rscript data-raw/prepare_data.R`.
 
 ## Putting it online (shinyapps.io)
 

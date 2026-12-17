@@ -125,7 +125,8 @@ server <- function(input, output, session) {
 
   output$map <- renderLeaflet({
     leaflet(options = leafletOptions(preferCanvas = TRUE)) |>
-      addProviderTiles(providers$CartoDB.Positron) |>
+      # OpenStreetMap tiles: free to use with attribution, no API key needed
+      addTiles() |>
       setView(lng = 10, lat = 50, zoom = 4)
   })
 
