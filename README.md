@@ -68,6 +68,7 @@ Anyone with the link can open an app on the free shinyapps.io plan, and the plan
 `site/` contains a version of the app that needs no R server. It's a single web page (`site/index.html`) that reads prepared data files from `site/data/`. It can be hosted anywhere that serves plain files, such as GitHub Pages, Netlify, Cloudflare Pages or a Claude artifact.
 
 - To rebuild its data after changing `data/`, run `Rscript data-raw/export_static.R`.
+- `.github/workflows/pages.yml` publishes `site/` to GitHub Pages whenever something in `site/` changes on `main`. GitHub Pages needs a public repository, or a paid GitHub plan for a private one, and **Settings → Pages → Source** set to **GitHub Actions**. The site is then at `https://jneudorf17.github.io/ThorPoints/`.
 - To try it on your own computer, run `python3 -m http.server` inside `site/` and open http://localhost:8000.
 
 ## Things to keep in mind
