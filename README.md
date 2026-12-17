@@ -32,6 +32,8 @@ data-raw/prepare_data.R    downloads and combines all the data
 data-raw/THOR_...csv.gz    the THOR source data
 data/regions.rds           prepared data: one row per region (made by the script)
 data/missions.rds          prepared data: THOR records matched to regions
+data-raw/export_static.R   exports the data for the static web version
+site/                      the static web version (no R needed to view it)
 ```
 
 ## Running it on your own computer
@@ -60,6 +62,13 @@ The file `.github/workflows/deploy-shinyapps.yml` tells GitHub to publish the ap
 4. Open the **Actions** tab, choose **Deploy to shinyapps.io**, then **Run workflow**. The first run takes about 10–15 minutes.
 
 Anyone with the link can open an app on the free shinyapps.io plan, and the plan includes 25 hours of active use per month.
+
+## Static web version (`site/`)
+
+`site/` contains a version of the app that needs no R server. It's a single web page (`site/index.html`) that reads prepared data files from `site/data/`. It can be hosted anywhere that serves plain files, such as GitHub Pages, Netlify, Cloudflare Pages or a Claude artifact.
+
+- To rebuild its data after changing `data/`, run `Rscript data-raw/export_static.R`.
+- To try it on your own computer, run `python3 -m http.server` inside `site/` and open http://localhost:8000.
 
 ## Things to keep in mind
 

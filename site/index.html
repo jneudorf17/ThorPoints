@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThorPoints</title>
+<meta name="claude:search" content="An interactive map of Europe's NUTS 3 regions that compares Allied bombing in the Second World War, from the THOR mission database, with economic and social indicators from Eurostat today. Click a region to see its bombing record, its modern figures against the country median and European percentile, its mission target points and a table of missions. A scatter chart compares a wartime measure with a modern one across all regions. Styled like a newspaper data feature with red bombing colours.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--muted:light-dark(#5b6670,#9fb0bb);
+  --red:light-dark(#e3120b,#ff4a3d);--slate:light-dark(#2e6f8e,#6fb3d3);--panel:light-dark(#e3ecf0,#18262e);
+  --rule:light-dark(#c9d3d9,#2d3e48);--sea:light-dark(#eef3f6,#0b1317);--land:light-dark(#dde3e7,#22313a);
+  --nodata:light-dark(#c4cbd0,#3a4a54)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;max-width:24ch}
+h2{font-size:24px}h3{font-size:18px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:6px 14px;margin-bottom:18px}
+header{padding:24px 0 18px;border-bottom:1px solid var(--rule)}
+.dek{color:var(--muted);max-width:70ch;margin:12px 0 0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;margin-top:20px;border-top:1px solid var(--rule)}
+.figs div{padding:12px 16px 4px 0}
+.figs b{display:block;font-family:"Source Serif 4",Georgia,serif;font-size:30px;line-height:1.1}
+.figs b.r{color:var(--red)}
+.figs span{font-size:14px;color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:0 28px;padding-block:20px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin-bottom:10px}
+label{font-size:14px;color:var(--muted);display:grid;gap:4px}
+select,input[type=search]{font:16px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);padding:9px 10px;min-height:44px;border-radius:2px}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--slate);outline-offset:1px}
+#map{height:min(78vh,760px);min-height:380px;background:var(--sea);border:1px solid var(--rule)}
+.leaflet-container{font:13px Inter,system-ui,sans-serif;background:var(--sea)}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--bg) 80%,transparent)!important;color:var(--muted)!important}
+.leaflet-control-attribution a{color:var(--slate)!important}
+.leaflet-tooltip{background:var(--bg);color:var(--ink);border:1px solid var(--rule);box-shadow:none}
+.legend{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.legend .ramp{flex:1 1 220px;max-width:360px;height:12px}
+.legend .ticks{display:flex;justify-content:space-between;max-width:360px;flex:1 1 220px}
+.legend .key{display:flex;gap:16px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:4px}
+aside{border-top:3px solid var(--ink);padding-top:12px}
+@media(max-width:900px){aside{margin-top:24px}}
+aside .sub{color:var(--muted);font-size:14px;margin:4px 0 14px}
+aside h3{margin:18px 0 8px;padding-top:12px;border-top:1px solid var(--rule)}
+.empty{background:var(--panel);padding:18px;color:var(--ink)}
+ul.facts{margin:0;padding:0;list-style:none}
+ul.facts li{padding:6px 0;border-bottom:1px solid var(--rule)}
+ul.facts li b{font-weight:600}
+.ind{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.ind .v{text-align:right;font-weight:600}
+.ind .v small,.ind .n{font-weight:400;color:var(--muted);font-size:13px}
+.ind .pb{grid-column:1/-1;position:relative;height:8px;background:var(--panel);margin-top:4px}
+.ind .pb span{position:absolute;top:-3px;width:3px;height:14px;background:var(--slate)}
+.ind .pb em{position:absolute;top:0;width:2px;height:8px;background:var(--muted);opacity:.7}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0}
+section.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px;padding-block:8px 28px;border-top:1px solid var(--rule)}
+@media(max-width:900px){section.lower{grid-template-columns:minmax(0,1fr)}}
+section.lower>div{padding-top:16px}
+section.lower h2{margin-bottom:10px}
+#scatter{width:100%;height:380px;display:block}
+#scatter text{fill:var(--muted);font-size:12px}
+#scatter .ax{stroke:var(--rule)}
+#scatter .pt{fill:var(--slate);fill-opacity:.4}
+#scatter .pt.none{fill:var(--muted);fill-opacity:.35}
+#scatter .sel{fill:var(--red);stroke:var(--ink);stroke-width:1.5}
+.corr{font-size:15px;margin:8px 0 0;padding:12px 14px;background:var(--panel)}
+.corr b{font-family:"Source Serif 4",Georgia,serif;font-size:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:6px 8px 6px 0;white-space:nowrap}
+td{padding:6px 8px 6px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td.num,th.num{text-align:right}
+.pager{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:14px;color:var(--muted);flex-wrap:wrap}
+button{font:500 15px Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--rule);min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;border-radius:2px}
+button:disabled{opacity:.4;cursor:default}
+footer{border-top:3px solid var(--ink);padding:18px 0 40px;font-size:14px;color:var(--muted)}
+footer h3{color:var(--ink);margin-bottom:6px}
+footer ul{padding-left:18px;margin:6px 0 14px}
+footer a{color:var(--slate)}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--sea);z-index:500;color:var(--muted);font-size:15px}
+.mapbox{position:relative}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="tab">ThorPoints</div>
+  <h1 id="headline">The regions bombed hardest in 1939–45 are among Europe's richest today</h1>
+  <p class="dek">Allied air forces targeted cities, factories and rail hubs, and those places are still Europe's economic centres. This map places every THOR mission record with target coordinates inside today's NUTS 3 regions and compares it with Eurostat's latest figures. A link between the two doesn't mean the bombing caused today's differences.</p>
+  <div class="figs" id="figs"></div>
+</header>
+
+<main class="wrap">
+  <div>
+    <div class="bar">
+      <label>Colour the map by
+        <select id="mapVar"></select>
+      </label>
+    </div>
+    <div class="mapbox">
+      <div id="map" role="application" aria-label="Map of NUTS 3 regions. Click a region to select it."></div>
+      <div id="loading">Loading map…</div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <aside id="panel" aria-live="polite">
+    <h2 id="rTitle">Click a region</h2>
+    <p class="sub" id="rSub">Select any region on the map to see its WWII bombing record next to its economic and social figures today.</p>
+    <div id="rBody"><div class="empty">Try Berlin, Pas-de-Calais or Wiener Umland/Südteil.</div></div>
+  </aside>
+</main>
+
+<section class="wrap lower">
+  <div>
+    <h2>WWII bombing against today, across all regions</h2>
+    <div class="bar">
+      <label>WWII measure (across)
+        <select id="xVar"></select>
+      </label>
+      <label>Modern measure (up)
+        <select id="yVar"></select>
+      </label>
+    </div>
+    <svg id="scatter" role="img" aria-label="Scatter chart of regions"></svg>
+    <p class="corr" id="corr"></p>
+  </div>
+  <div>
+    <h2 id="tTitle">Mission records</h2>
+    <div class="bar">
+      <label>Search this region's missions
+        <input type="search" id="tSearch" placeholder="Place, target, aircraft…">
+      </label>
+    </div>
+    <div class="scroll"><table id="tbl"><thead><tr><th>Date</th><th>Place</th><th>Target type</th><th>Air force</th><th>Aircraft</th><th class="num">Tons</th></tr></thead><tbody></tbody></table></div>
+    <div class="pager"><button id="prev" aria-label="Previous page">←</button><span id="pinfo"></span><button id="next" aria-label="Next page">→</button></div>
+  </div>
+</section>
+
+<footer class="wrap">
+  <h3>About the data</h3>
+  <ul>
+    <li><b>THOR</b> (Theater History of Operations Reports): the US Department of Defense's database of WWII air missions. Of 169,543 records with target coordinates, 113,049 fall inside a NUTS 3 region; most of the rest are in the Pacific, Asia or Africa.</li>
+    <li><b>NUTS 3</b>: the EU's smallest standard statistical regions, 2024 edition (1,345 regions), from Eurostat GISCO. The United Kingdom is not part of this edition. Boundaries © EuroGeographics.</li>
+    <li><b>Modern figures</b>: from the Eurostat API (datasets nama_10r_3gdp, demo_r_pjanaggr3, demo_r_d3dens, nama_10r_3empers, demo_r_pjanind3). Each region uses the latest year available.</li>
+    <li><b>Mission records</b> count THOR rows; one raid can appear as several rows. THOR coordinates are sometimes approximate or wrong.</li>
+    <li><b>Percentile</b>: the share of regions with a lower value. For example, 80% means the region is higher than 80 out of every 100 regions.</li>
+  </ul>
+  <p>Built from the ThorPoints project. The interactive R Shiny version uses the same data.</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// ---------- variables ----------
+const THOR = {
+  thor_tons: {label: "Bomb tonnage dropped (tons)", log: true, d: 0},
+  thor_missions: {label: "Mission records", log: true, d: 0},
+  thor_tons_per_100km2: {label: "Tons per 100 km²", log: true, d: 1},
+  thor_missions_per_100km2: {label: "Mission records per 100 km²", log: true, d: 2}
+};
+const MODERN = {
+  gdp_pps_hab: {label: "GDP per person (PPS)", d: 0, note: "Euros adjusted for local prices"},
+  gdp_eur_hab: {label: "GDP per person (€)", d: 0},
+  population: {label: "Population", log: true, d: 0},
+  pop_density: {label: "Population density (per km²)", log: true, d: 1},
+  pop_change_10y: {label: "Population change over 10 years (%)", d: 1},
+  median_age: {label: "Median age (years)", d: 1},
+  old_age_dependency: {label: "Old-age dependency ratio (%)", d: 1, note: "People 65+ per 100 aged 15–64"},
+  jobs_per_100_residents: {label: "Jobs per 100 residents", d: 1, note: "Jobs located here ÷ people living here"}
+};
+const ALL = {...THOR, ...MODERN};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const fmt = (x, d = 0) => x == null || Number.isNaN(x) ? "no data" : Number(x).toLocaleString("en-GB", {minimumFractionDigits: d, maximumFractionDigits: d});
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const title = s => String(s || "").toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+
+let state = {sel: null, mapVar: "thor_tons", xVar: "thor_tons_per_100km2", yVar: "gdp_pps_hab"};
+let regions = [], byId = {}, geo = null, layer = null, pointsLayer = null, map = null;
+const missionCache = {};
+let tableRows = [], page = 0;
+
+// ---------- selects ----------
+const fill = (el, vars) => el.innerHTML = Object.entries(vars).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+$("mapVar").innerHTML = `<optgroup label="WWII bombing (THOR)">${Object.entries(THOR).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")}</optgroup><optgroup label="Today (Eurostat)">${Object.entries(MODERN).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")}</optgroup>`;
+fill($("xVar"), THOR); fill($("yVar"), MODERN);
+
+// ---------- colour ----------
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const RAMPS = {
+  red: ["#fff1e6", "#fdc9a8", "#f98e6b", "#e3502f", "#b3170f", "#6e0a06"],
+  slate: ["#eef5f8", "#c3dbe6", "#8bbbd0", "#4f93b2", "#2e6f8e", "#173c50"]
+};
+function rampColor(name, t) {
+  const s = RAMPS[name], p = Math.max(0, Math.min(1, t)) * (s.length - 1), i = Math.min(Math.floor(p), s.length - 2), f = p - i;
+  const a = hex(s[i]), b = hex(s[i + 1]);
+  return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * f)).join(",")})`;
+}
+function scaleFor(v) {
+  const info = ALL[v], vals = regions.map(r => r[v]).filter(x => x != null);
+  const tf = info.log ? x => Math.log10(x + 1) : x => x;
+  const tv = vals.map(tf).sort((a, b) => a - b);
+  const lo = info.log ? 0 : tv[Math.floor(tv.length * 0.02)], hi = tv[Math.floor(tv.length * 0.98)];
+  const ramp = v in THOR ? "red" : "slate";
+  return {info, tf, lo, hi, ramp, color: x => x == null ? css("--nodata") : rampColor(ramp, (tf(x) - lo) / (hi - lo || 1)),
+    inv: t => info.log ? 10 ** t - 1 : t};
+}
+
+// ---------- load data with progress ----------
+async function load(url, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(url + " " + res.status);
+  const reader = res.body.getReader(), chunks = []; let got = 0;
+  for (;;) { const {done, value} = await reader.read(); if (done) break; chunks.push(value); got += value.length; onProgress?.(got); }
+  return new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+}
+function parseCSV(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  const h = rows.shift();
+  return rows.map(r => Object.fromEntries(h.map((k, i) => [k, r[i]])));
+}
+async function missionsFor(id) {
+  const cc = id.slice(0, 2);
+  if (!missionCache[cc]) {
+    missionCache[cc] = load(`data/missions/${cc}.csv`).then(t => parseCSV(t).map(m => ({...m, tons: m.tons === "" ? null : +m.tons, lat: +m.lat, lon: +m.lon})))
+      .catch(() => []);
+  }
+  return (await missionCache[cc]).filter(m => m.nuts_id === id);
+}
+
+// ---------- headline figures ----------
+function figures() {
+  const bombed = regions.filter(r => r.thor_missions > 0);
+  const tons = regions.reduce((s, r) => s + (r.thor_tons || 0), 0);
+  const missions = regions.reduce((s, r) => s + (r.thor_missions || 0), 0);
+  const q = bombed.map(r => r.thor_tons_per_100km2).sort((a, b) => a - b)[Math.floor(bombed.length * 0.75)];
+  const med = a => { a = a.filter(x => x != null).sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
+  const top = med(regions.filter(r => r.thor_tons_per_100km2 >= q).map(r => r.gdp_pps_hab));
+  const none = med(regions.filter(r => !r.thor_missions).map(r => r.gdp_pps_hab));
+  $("figs").innerHTML = [
+    [fmt(missions), "mission records placed in a region", ""],
+    [fmt(tons / 1e6, 2) + "m", "tons of bombs on those targets", "r"],
+    [`${fmt(bombed.length)} of ${fmt(regions.length)}`, "regions with at least one record", ""],
+    [fmt(top), "median GDP per person (PPS) in the most heavily bombed quarter of regions", "r"],
+    [fmt(none), "median GDP per person (PPS) in regions with no records", ""]
+  ].map(([b, s, c]) => `<div><b class="${c}">${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+}
+
+// ---------- map ----------
+function styleRegions() {
+  const s = scaleFor(state.mapVar);
+  layer.setStyle(f => ({fillColor: s.color(f.properties[state.mapVar]), fillOpacity: 0.85, color: css("--bg"), weight: 0.4}));
+  if (state.sel) highlight();
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(t => s.inv(s.lo + t * (s.hi - s.lo)));
+  const stops = RAMPS[s.ramp].join(",");
+  $("legend").innerHTML = `<span>${esc(s.info.label)}</span><div style="flex:1 1 220px;max-width:360px"><div class="ramp" style="background:linear-gradient(90deg,${stops})"></div><div class="ticks">${ticks.map(t => `<span>${esc(fmt(t, t < 10 && t > 0 ? 1 : 0))}</span>`).join("")}</div></div><span class="key"><span><i style="background:var(--nodata)"></i>No data</span>${s.info.log ? "<span>Log scale</span>" : ""}</span>`;
+}
+function highlight() {
+  layer.eachLayer(l => {
+    if (l.feature.properties.nuts_id === state.sel) { l.setStyle({color: css("--ink"), weight: 2.5}); l.bringToFront(); }
+  });
+}
+async function select(id, fly) {
+  if (!byId[id]) return;
+  state.sel = id;
+  try { history.replaceState(null, "", "#" + id); } catch (e) {}
+  styleRegions();
+  const lyr = layer.getLayers().find(l => l.feature.properties.nuts_id === id);
+  if (fly && lyr) map.fitBounds(lyr.getBounds(), {maxZoom: 7, padding: [20, 20]});
+  renderPanel(byId[id], null);
+  drawScatter();
+  const ms = await missionsFor(id);
+  if (state.sel !== id) return;
+  pointsLayer.clearLayers();
+  const red = css("--red");
+  ms.forEach(m => L.circleMarker([m.lat, m.lon], {radius: Math.min(2 + Math.sqrt(m.tons || 0) / 3, 10), color: red, weight: 1, fillColor: red, fillOpacity: 0.35})
+    .bindTooltip(`${esc(m.date)} – ${esc(title(m.place))} (${esc(fmt(m.tons, 1))} tons)`).addTo(pointsLayer));
+  renderPanel(byId[id], ms);
+  tableRows = ms; page = 0; renderTable();
+}
+
+// ---------- region panel ----------
+function pct(v, x) {
+  if (x == null) return null;
+  const vals = regions.map(r => r[v]).filter(y => y != null);
+  return Math.round(100 * vals.filter(y => y < x).length / vals.length);
+}
+function topList(ms, key, tc) {
+  const c = {}; ms.forEach(m => { const k = m[key]; if (k) c[k] = (c[k] || 0) + 1; });
+  const t = Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  return t.length ? t.map(([k, n]) => `${esc(tc ? title(k) : k)} (${fmt(n)})`).join(", ") : "not recorded";
+}
+function renderPanel(r, ms) {
+  $("rTitle").textContent = r.name;
+  $("rSub").textContent = `${r.nuts_id} · ${r.country} · ${fmt(r.area_km2)} km²`;
+  const same = regions.filter(x => x.country === r.country);
+  const med = v => { const a = same.map(x => x[v]).filter(x => x != null).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
+  const d = s => s ? new Date(s + "T12:00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "";
+  const wwii = !r.thor_missions ? `<div class="empty">No THOR mission records have target coordinates in this region.</div>` :
+    `<ul class="facts">
+      <li><b>${fmt(r.thor_missions)}</b> mission records, <b>${fmt(r.thor_tons)}</b> tons of bombs</li>
+      <li>First and last raid: ${esc(d(r.thor_first_date))} to ${esc(d(r.thor_last_date))}</li>
+      <li>Tons per 100 km²: <b>${fmt(r.thor_tons_per_100km2, 1)}</b>, higher than ${pct("thor_tons_per_100km2", r.thor_tons_per_100km2)}% of all regions</li>
+      <li>Air forces: ${ms ? topList(ms, "force", false) : "loading…"}</li>
+      <li>Main target types: ${ms ? topList(ms, "type", true) : "loading…"}</li>
+    </ul>`;
+  const rows = Object.entries(MODERN).map(([k, info]) => {
+    const p = pct(k, r[k]), cm = med(k), pc = cm == null ? null : pct(k, cm), yr = r[k + "_year"];
+    return `<div class="ind"><div>${esc(info.label)}${info.note ? `<div class="n">${esc(info.note)}</div>` : ""}</div>
+      <div class="v">${esc(fmt(r[k], info.d))}${yr ? ` <small>(${esc(yr)})</small>` : ""}<div class="n">Country median ${esc(fmt(cm, info.d))}</div></div>
+      ${p == null ? "" : `<div class="pb" title="Percentile in Europe: ${p}%">${pc == null ? "" : `<em style="left:${pc}%"></em>`}<span style="left:calc(${p}% - 1px)"></span></div><div class="n" style="grid-column:1/-1">Higher than ${p}% of European regions</div>`}
+    </div>`;
+  }).join("");
+  $("rBody").innerHTML = `<h3>WWII Allied bombing</h3>${wwii}<h3>Today</h3>${rows}
+    <p class="note">The blue mark shows where this region sits among all ${fmt(regions.length)} European regions, from lowest (left) to highest (right). The grey mark shows the country median.</p>`;
+  $("tTitle").textContent = `Mission records: ${r.name}`;
+}
+
+// ---------- table ----------
+function renderTable() {
+  const q = $("tSearch").value.trim().toLowerCase();
+  const rows = q ? tableRows.filter(m => [m.place, m.type, m.force, m.aircraft, m.date].join(" ").toLowerCase().includes(q)) : tableRows;
+  const n = 10, pages = Math.max(1, Math.ceil(rows.length / n)); page = Math.min(page, pages - 1);
+  const body = rows.slice(page * n, page * n + n).map(m => `<tr><td>${esc(m.date)}</td><td>${esc(title(m.place))}</td><td>${esc(title(m.type))}</td><td>${esc(m.force)}</td><td>${esc(m.aircraft)}</td><td class="num">${esc(m.tons == null ? "" : fmt(m.tons, 1))}</td></tr>`).join("");
+  $("tbl").tBodies[0].innerHTML = body || `<tr><td colspan="6">${state.sel ? "No matching mission records." : "Click a region on the map."}</td></tr>`;
+  $("pinfo").textContent = rows.length ? `${fmt(page * n + 1)}–${fmt(Math.min(rows.length, page * n + n))} of ${fmt(rows.length)}` : "";
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+}
+
+// ---------- scatter ----------
+function spearman(xs, ys) {
+  const rank = a => { const idx = a.map((v, i) => [v, i]).sort((p, q) => p[0] - q[0]), r = new Array(a.length);
+    for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++; const avg = (i + j) / 2 + 1; for (let k = i; k <= j; k++) r[idx[k][1]] = avg; i = j + 1; } return r; };
+  const rx = rank(xs), ry = rank(ys), n = xs.length, mx = rx.reduce((a, b) => a + b) / n, my = ry.reduce((a, b) => a + b) / n;
+  let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < n; i++) { sxy += (rx[i] - mx) * (ry[i] - my); sxx += (rx[i] - mx) ** 2; syy += (ry[i] - my) ** 2; }
+  return sxy / Math.sqrt(sxx * syy);
+}
+function drawScatter() {
+  const svg = $("scatter"), W = svg.clientWidth || 600, H = 380, m = {l: 64, r: 30, t: 10, b: 44}, band = 36, gap = 14;
+  const xi = THOR[state.xVar], yi = MODERN[state.yVar];
+  const pts = regions.filter(r => r[state.yVar] != null && r[state.xVar] != null);
+  const hit = pts.filter(r => r[state.xVar] > 0), none = pts.filter(r => !(r[state.xVar] > 0));
+  const lx = v => Math.log10(v), xs = hit.map(r => lx(r[state.xVar]));
+  const x0 = Math.floor(Math.min(...xs)), x1 = Math.ceil(Math.max(...xs));
+  const yv = pts.map(r => r[state.yVar]), ylog = !!yi.log;
+  const ty = v => ylog ? Math.log10(Math.max(v, 1e-9)) : v;
+  let y0 = Math.min(...yv.map(ty)), y1 = Math.max(...yv.map(ty));
+  if (!ylog) { const pad = (y1 - y0) * 0.04; y0 -= pad; y1 += pad; } else { y0 = Math.floor(y0); y1 = Math.ceil(y1); }
+  const px0 = m.l + band + gap, X = v => px0 + (lx(v) - x0) / (x1 - x0) * (W - m.r - px0), Y = v => H - m.b - (ty(v) - y0) / (y1 - y0) * (H - m.t - m.b);
+  let g = `<line class="ax" x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}"/><line class="ax" x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${H - m.b}"/>`;
+  const every = Math.ceil((x1 - x0 + 1) / Math.max(2, Math.floor((W - px0) / 56)));
+  for (let e = x0; e <= x1; e++) { if ((e - x0) % every) continue; const xx = px0 + (e - x0) / (x1 - x0) * (W - m.r - px0); g += `<line class="ax" x1="${xx}" x2="${xx}" y1="${H - m.b}" y2="${H - m.b + 4}"/><text x="${xx}" y="${H - m.b + 17}" text-anchor="middle">${esc(fmt(10 ** e, e < 0 ? -e : 0))}</text>`; }
+  g += `<text x="${m.l + band / 2}" y="${H - m.b + 17}" text-anchor="middle">None</text>`;
+  const yt = ylog ? Array.from({length: y1 - y0 + 1}, (_, i) => 10 ** (y0 + i)) : niceTicks(y0, y1, 5);
+  yt.forEach(t => { const yy = Y(t); if (yy < m.t - 1 || yy > H - m.b + 1) return; g += `<line class="ax" x1="${m.l - 4}" x2="${m.l}" y1="${yy}" y2="${yy}"/><text x="${m.l - 7}" y="${yy + 4}" text-anchor="end">${esc(short(t))}</text>`; });
+  g += `<text x="${(px0 + W - m.r) / 2}" y="${H - 6}" text-anchor="middle">${esc(xi.label)} (log scale)</text>`;
+  g += `<text transform="translate(14 ${(H - m.b + m.t) / 2}) rotate(-90)" text-anchor="middle">${esc(yi.label)}</text>`;
+  none.forEach((r, i) => { g += `<circle class="pt none" data-id="${esc(r.nuts_id)}" cx="${m.l + 6 + ((i * 7919) % (band - 12))}" cy="${Y(r[state.yVar])}" r="2.6"><title>${esc(r.name)}</title></circle>`; });
+  hit.forEach(r => { g += `<circle class="pt" data-id="${esc(r.nuts_id)}" cx="${X(r[state.xVar])}" cy="${Y(r[state.yVar])}" r="3"><title>${esc(r.name)}</title></circle>`; });
+  const s = state.sel && byId[state.sel];
+  if (s && s[state.yVar] != null) { const cx = s[state.xVar] > 0 ? X(s[state.xVar]) : m.l + band / 2; g += `<circle class="sel" cx="${cx}" cy="${Y(s[state.yVar])}" r="7"><title>${esc(s.name)}</title></circle>`; }
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  const rho = spearman(hit.map(r => r[state.xVar]), hit.map(r => r[state.yVar]));
+  const a = Math.abs(rho), word = a < 0.1 ? "almost no" : a < 0.3 ? "a weak" : a < 0.5 ? "a moderate" : "a strong";
+  $("corr").innerHTML = `<b>${rho >= 0 ? "+" : "−"}${Math.abs(rho).toFixed(2)}</b> rank correlation across ${fmt(hit.length)} bombed regions: ${word} ${rho >= 0 ? "positive" : "negative"} link. It runs from −1 to +1; +0.30 would mean regions ranked higher on bombing tend to rank somewhat higher on the modern measure. Grey dots on the left are regions with no records.`;
+}
+function niceTicks(a, b, n) { const st = 10 ** Math.floor(Math.log10((b - a) / n)), err = (b - a) / n / st, step = st * (err >= 7 ? 10 : err >= 3 ? 5 : err >= 1.5 ? 2 : 1); const out = []; for (let v = Math.ceil(a / step) * step; v <= b; v += step) out.push(+v.toFixed(10)); return out; }
+function short(v) { const a = Math.abs(v); return a >= 1e6 ? fmt(v / 1e6, a >= 1e7 ? 0 : 1) + "m" : a >= 1e3 ? fmt(v / 1e3, a >= 1e4 ? 0 : 1) + "k" : fmt(v, a < 10 && v % 1 ? 1 : 0); }
+
+// ---------- events ----------
+const snap = () => window.claude?.hot?.snapshot?.(() => state);
+$("mapVar").addEventListener("change", e => { state.mapVar = e.target.value; styleRegions(); snap(); });
+$("xVar").addEventListener("change", e => { state.xVar = e.target.value; drawScatter(); snap(); });
+$("yVar").addEventListener("change", e => { state.yVar = e.target.value; drawScatter(); snap(); });
+$("tSearch").addEventListener("input", () => { page = 0; renderTable(); });
+$("prev").addEventListener("click", () => { page--; renderTable(); });
+$("next").addEventListener("click", () => { page++; renderTable(); });
+$("scatter").addEventListener("click", e => { const id = e.target.dataset?.id; if (id) { select(id, true); snap(); } });
+const ro = new ResizeObserver(() => regions.length && drawScatter()); ro.observe($("scatter"));
+window.addEventListener("hashchange", () => { const id = location.hash.slice(1); if (id && id !== state.sel && byId[id]) select(id, true); });
+const themeObs = new MutationObserver(() => layer && (styleRegions(), drawScatter())); themeObs.observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => layer && styleRegions());
+
+// ---------- start ----------
+async function start(saved) {
+  state = {...state, ...(saved || {})};
+  $("mapVar").value = state.mapVar; $("xVar").value = state.xVar; $("yVar").value = state.yVar;
+  renderTable();
+  map = L.map("map", {preferCanvas: true, zoomSnap: 0.25, attributionControl: true}).fitBounds([[35, -10], [70, 32]]);
+  map.attributionControl.setPrefix(false).addAttribution("Boundaries © EuroGeographics · Data: Eurostat, THOR");
+  try {
+    const [cText, rText] = await Promise.all([
+      load("data/countries.json"),
+      load("data/regions.json", n => $("loading").textContent = `Loading map… ${(n / 1048576).toFixed(1)} MB`)
+    ]);
+    L.geoJSON(JSON.parse(cText), {interactive: false, style: {fillColor: css("--land"), fillOpacity: 1, color: css("--bg"), weight: 0.6}}).addTo(map);
+    geo = JSON.parse(rText);
+  } catch (e) { $("loading").textContent = "The map data could not be loaded. Please reload the page."; return; }
+  regions = geo.features.map(f => f.properties);
+  regions.forEach(r => byId[r.nuts_id] = r);
+  layer = L.geoJSON(geo, {
+    onEachFeature: (f, l) => {
+      l.bindTooltip(() => { const p = f.properties, i = ALL[state.mapVar]; return `<b>${esc(p.name)}</b> (${esc(p.nuts_id)})<br>${esc(i.label)}: ${esc(fmt(p[state.mapVar], i.d))}`; }, {sticky: true});
+      l.on("click", () => { select(f.properties.nuts_id, false); snap(); });
+    }
+  }).addTo(map);
+  pointsLayer = L.layerGroup().addTo(map);
+  $("loading").remove();
+  figures(); styleRegions(); drawScatter();
+  const want = location.hash.slice(1) || state.sel;
+  if (want && byId[want]) select(want, true);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
