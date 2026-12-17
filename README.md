@@ -48,6 +48,19 @@ data/missions.rds          prepared data: THOR records matched to regions
 
 The prepared data is already in `data/`, so step 3 works without an internet connection, apart from the background map tiles. To refresh the Eurostat figures, run `Rscript data-raw/prepare_data.R`.
 
+## Putting it online (shinyapps.io)
+
+The file `.github/workflows/deploy-shinyapps.yml` tells GitHub to publish the app to [shinyapps.io](https://www.shinyapps.io) every time `main` changes. It does nothing until these one-time settings are added:
+
+1. Create a free account at shinyapps.io. The account name you choose becomes part of the web address: `https://ACCOUNT.shinyapps.io/ThorPoints/`.
+2. On shinyapps.io, open **Account → Tokens**, click **Add Token**, then **Show** and **Show secret**. You'll need the token and the secret.
+3. On GitHub, open this repository's **Settings → Secrets and variables → Actions**:
+   - On the **Variables** tab, add `SHINYAPPS_ACCOUNT` with your account name.
+   - On the **Secrets** tab, add `SHINYAPPS_TOKEN` and `SHINYAPPS_SECRET`.
+4. Open the **Actions** tab, choose **Deploy to shinyapps.io**, then **Run workflow**. The first run takes about 10–15 minutes.
+
+Anyone with the link can open an app on the free shinyapps.io plan, and the plan includes 25 hours of active use per month.
+
 ## Things to keep in mind
 
 - Of the 169,543 THOR records that have target coordinates, 113,049 fall inside a European NUTS 3 region. Most of the rest are in the Pacific, Asia or Africa. The United Kingdom isn't covered because the 2024 NUTS map no longer includes it.
