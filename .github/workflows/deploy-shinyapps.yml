@@ -39,7 +39,15 @@ jobs:
           SHINYAPPS_ACCOUNT: ${{ vars.SHINYAPPS_ACCOUNT }}
           SHINYAPPS_TOKEN: ${{ secrets.SHINYAPPS_TOKEN }}
           SHINYAPPS_SECRET: ${{ secrets.SHINYAPPS_SECRET }}
+          RENV_CONFIG_REPOS_OVERRIDE: ""
         run: |
+          # Packages installed on GitHub's runner are labelled as coming from
+          # "RSPM". Give that label (and CRAN) real source addresses so
+          # shinyapps.io can download the same packages when it builds the app.
+          options(repos = c(
+            RSPM = "https://packagemanager.posit.co/cran/latest",
+            CRAN = "https://cloud.r-project.org"
+          ))
           rsconnect::setAccountInfo(
             name   = Sys.getenv("SHINYAPPS_ACCOUNT"),
             token  = Sys.getenv("SHINYAPPS_TOKEN"),
